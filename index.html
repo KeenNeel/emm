@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Emmy THE FUNNY GAME</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: #0a0a0a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  font-family: 'Courier New', monospace;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* CRTモニター外枠 */
+#monitor-outer {
+  background: #1c1c1c;
+  border-radius: 18px;
+  padding: 22px 22px 10px;
+  box-shadow:
+    0 0 0 4px #2a2a2a,
+    0 0 0 7px #1a1a1a,
+    0 8px 40px rgba(0,0,0,0.9),
+    0 0 80px rgba(255,180,0,0.08);
+}
+
+/* CRT画面エリア */
+#screen {
+  position: relative;
+  width: 640px;
+  height: 400px;
+  background: #000;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: inset 0 0 40px rgba(0,0,0,0.8);
+}
+
+/* スキャンライン */
+#screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0px, transparent 2px,
+    rgba(0,0,0,0.22) 2px, rgba(0,0,0,0.22) 4px
+  );
+  pointer-events: none;
+  z-index: 900;
+}
+
+/* フォスファーグロー */
+#screen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255,180,0,0.04) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 901;
+}
+
+/* グラフィックエリア（上部260px） */
+#graphic-area {
+  position: absolute;
+  top: 0; left: 0;
+  width: 640px;
+  height: 260px;
+}
+
+#emmy-canvas {
+  width: 640px;
+  height: 260px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+}
+
+/* 好感度バー（境界線） */
+#hbar-wrap {
+  position: absolute;
+  top: 258px; left: 0;
+  width: 640px;
+  height: 8px;
+  background: #0d0d0d;
+  border-top: 1px solid #2a2a2a;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+#affection-bar {
+  height: 100%;
+  width: 20%;
+  background: linear-gradient(90deg,
+    #ff2222 0%, #ff6600 30%, #ffcc00 60%, #44ff44 100%
+  );
+  background-size: 640px 8px;
+  background-position-x: 0;
+  transition: width 0.9s cubic-bezier(0.4,0,0.2,1);
+  box-shadow: 0 0 6px rgba(255,200,0,0.4);
+  position: relative;
+  overflow: hidden;
+}
+/* バーの右端がグラデの対応した色になるようにbg-positionで制御 */
+#affection-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 60%, rgba(255,255,255,0.15) 100%);
+}
+
+/* テキストエリア（下部132px） */
+#text-area {
+  position: absolute;
+  top: 266px; left: 0;
+  width: 640px;
+  height: 134px;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px 4px;
+}
+
+#msg-log {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  gap: 1px;
+}
+
+.tline {
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: appear 0.08s ease forwards;
+  opacity: 0;
+}
+@keyframes appear { to { opacity:1; } }
+
+.tl-emmy  { color: #ffcc00; text-shadow: 0 0 8px rgba(255,200,0,0.7); }
+.tl-you   { color: #88ff88; text-shadow: 0 0 6px rgba(100,255,100,0.5); }
+.tl-sys   { color: #aaaaaa; text-shadow: 0 0 4px rgba(200,200,200,0.4); }
+.tl-warn  { color: #ff5555; text-shadow: 0 0 8px rgba(255,0,0,0.7); }
+
+#input-row {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid #222;
+  padding-top: 5px;
+  margin-top: 4px;
+}
+
+#prompt-sym {
+  color: #88ff88;
+  font-size: 15px;
+  margin-right: 6px;
+  text-shadow: 0 0 6px rgba(100,255,100,0.6);
+  flex-shrink: 0;
+}
+
+#user-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #88ff88;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  caret-color: #88ff88;
+  text-shadow: 0 0 5px rgba(100,255,100,0.5);
+  letter-spacing: 0.5px;
+}
+#user-input::placeholder { color: #2a4a2a; }
+
+/* ステータス表示 */
+#status-row {
+  position: absolute;
+  top: 266px; left: 0;
+  width: 640px;
+  display: flex;
+  justify-content: space-between;
+  padding: 1px 10px;
+  font-size: 10px;
+  color: #444;
+  letter-spacing: 1px;
+  z-index: 10;
+}
+
+/* ========== タイトル画面 ========== */
+#title-screen {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  z-index: 800;
+}
+
+.t-logo-emmy {
+  font-size: 62px;
+  letter-spacing: 16px;
+  color: #ffcc00;
+  text-shadow: 0 0 30px rgba(255,200,0,1), 0 0 60px rgba(255,200,0,0.4);
+  font-weight: bold;
+  font-family: 'Courier New', monospace;
+}
+
+.t-subtitle {
+  font-size: 13px;
+  letter-spacing: 5px;
+  color: #666;
+  margin-top: -10px;
+}
+
+.t-version {
+  font-size: 15px;
+  letter-spacing: 3px;
+  color: #888;
+}
+
+.t-crossed {
+  color: #ff6666;
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  opacity: 0.8;
+}
+
+.t-info {
+  font-size: 10px;
+  color: #444;
+  letter-spacing: 2px;
+  line-height: 2.2;
+  text-align: center;
+}
+
+#start-btn {
+  background: transparent;
+  border: 1px solid #ffcc00;
+  color: #ffcc00;
+  font-family: 'Courier New', monospace;
+  font-size: 14px;
+  letter-spacing: 5px;
+  padding: 10px 32px;
+  cursor: pointer;
+  text-shadow: 0 0 10px rgba(255,200,0,0.8);
+  box-shadow: 0 0 16px rgba(255,200,0,0.2), inset 0 0 16px rgba(255,200,0,0.05);
+  transition: all 0.2s;
+  animation: pulse 1.6s ease-in-out infinite;
+  margin-top: 8px;
+}
+@keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.55;} }
+#start-btn:hover {
+  background: #ffcc00; color: #000;
+  text-shadow: none; animation: none;
+  box-shadow: 0 0 30px rgba(255,200,0,0.5);
+}
+
+.t-hint {
+  font-size: 10px;
+  color: #333;
+  letter-spacing: 2px;
+}
+
+/* ========== ゲームオーバー画面 ========== */
+#gameover-screen {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.92);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  z-index: 800;
+}
+
+.go-head {
+  font-size: 32px;
+  color: #ff3333;
+  letter-spacing: 8px;
+  text-shadow: 0 0 20px rgba(255,0,0,0.9);
+  animation: flicker 0.12s infinite;
+  font-family: 'Courier New', monospace;
+}
+@keyframes flicker { 0%,100%{opacity:1;} 50%{opacity:0.82;} }
+
+.go-sub {
+  font-size: 13px;
+  color: #666;
+  letter-spacing: 3px;
+  line-height: 2;
+  text-align: center;
+}
+
+.go-msg-emmy {
+  font-size: 18px;
+  color: #ff6666;
+  letter-spacing: 3px;
+  text-shadow: 0 0 10px rgba(255,100,100,0.7);
+  font-family: 'Courier New', monospace;
+}
+
+.btn-retry {
+  background: transparent;
+  border: 1px solid #444;
+  color: #888;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  letter-spacing: 4px;
+  padding: 8px 24px;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-top: 6px;
+}
+.btn-retry:hover { border-color: #ffcc00; color: #ffcc00; }
+
+/* ========== エンディング画面 ========== */
+#ending-screen {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.88);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 800;
+}
+
+.end-head {
+  font-size: 20px;
+  color: #ffcc00;
+  letter-spacing: 6px;
+  text-shadow: 0 0 20px rgba(255,200,0,0.9);
+  font-family: 'Courier New', monospace;
+}
+
+.end-sub {
+  font-size: 12px;
+  color: #aaa;
+  letter-spacing: 2px;
+  line-height: 2;
+  text-align: center;
+}
+
+/* モニタースタンド */
+#stand { width: 90px; height: 20px; background: #151515; margin: 0 auto; border-radius: 0 0 5px 5px; }
+#base  { width: 170px; height: 10px; background: #111; margin: 0 auto; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div id="monitor-outer">
+  <div id="screen">
+
+    <!-- ===== タイトル画面 ===== -->
+    <div id="title-screen">
+      <div class="t-logo-emmy">EMMY</div>
+      <div class="t-subtitle">THE FUNNY GAME</div>
+      <div class="t-version">
+        <span class="t-crossed">VIRGIN</span>&nbsp;&nbsp;VERSION&nbsp;II
+      </div>
+      <div class="t-info">
+        © 1984&nbsp;&nbsp;ASCII / 工画堂スタジオ<br>
+        PC-8001&nbsp;&nbsp;5インチ FD 専用版<br>
+        <span style="color:#333">160×100 ドット&nbsp;&nbsp;8色グラフィック</span>
+      </div>
+      <button id="start-btn" onclick="startGame()">▶&nbsp;&nbsp;GAME&nbsp;START</button>
+      <div class="t-hint">エミーに日本語で話しかけよう</div>
+    </div>
+
+    <!-- ===== ゲームオーバー画面 ===== -->
+    <div id="gameover-screen">
+      <div class="go-head">GAME&nbsp;OVER</div>
+      <div class="go-sub">エミーに追い出されてしまった…</div>
+      <div class="go-msg-emmy" id="go-emmy-msg">デテケ！バイバイ！</div>
+      <div class="go-sub" id="go-stats"></div>
+      <button class="btn-retry" onclick="retryGame()">[ もう一度 / RETRY ]</button>
+    </div>
+
+    <!-- ===== エンディング画面 ===== -->
+    <div id="ending-screen">
+      <div class="end-head">CONGRATULATIONS !</div>
+      <canvas id="end-canvas" width="320" height="130"
+        style="image-rendering:pixelated;width:320px;height:130px;
+               border:1px solid #333;box-shadow:0 0 20px rgba(255,200,0,0.3);">
+      </canvas>
+      <div class="end-sub" id="end-sub">
+        エミーはあなたの事が大好きです ♥<br>
+        <span style="color:#555;font-size:10px" id="end-stats"></span>
+      </div>
+      <button class="btn-retry" onclick="retryGame()">[ もう一度 / PLAY AGAIN ]</button>
+    </div>
+
+    <!-- ===== グラフィックエリア ===== -->
+    <div id="graphic-area">
+      <canvas id="emmy-canvas" width="640" height="260"></canvas>
+    </div>
+
+    <!-- 好感度バー -->
+    <div id="hbar-wrap">
+      <div id="affection-bar"></div>
+    </div>
+
+    <!-- ステータス行 -->
+    <div id="status-row">
+      <span id="st-msgs">MSGS:000</span>
+      <span id="st-mood">MOOD:❄</span>
+      <span id="st-stage">STAGE:1/6</span>
+    </div>
+
+    <!-- テキストエリア -->
+    <div id="text-area">
+      <div id="msg-log"></div>
+      <div id="input-row">
+        <span id="prompt-sym">＞</span>
+        <input type="text" id="user-input" maxlength="100"
+          placeholder="話しかけてみよう…" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+
+  </div><!-- /screen -->
+</div><!-- /monitor-outer -->
+<div id="stand"></div>
+<div id="base"></div>
+
+<script>
+'use strict';
+// =======================================================
+//  Emmy THE FUNNY GAME  忠実再現版
+//  PC-8001 / 1984年 ASCII・工画堂スタジオ
+//
+//  仕様参考：
+//  - 160×100ドット 8色グラフィック（4倍拡大）
+//  - カタカナ/日本語入力→キーワード照合
+//  - 「キミ ハ キレイ」などのフレーズで好感度UP
+//  - 数十パターンのランダム応答（ウッソー、ヤッダー等）
+//  - 新単語を聞き返す学習機能
+//  - 好感度低下→ゲームオーバー（追い出し）
+//  - 好感度上昇→衣装・ポーズが6段階で変化
+//  - VIRGIN→VERSION演出
+// =======================================================
+
+// ── ゲーム状態 ──────────────────────────
+const G = {
+  affection : 20,
+  anger     : 0,
+  msgCount  : 0,
+  stage     : 0,      // 0〜5
+  memory    : {},     // 学習した単語
+  history   : [],     // 直近入力履歴（重複検知）
+  pose      : 'shy',
+  typing    : false,
+  lines     : [],
+};
+
+// ── PC-8001 8色パレット ──────────────────
+const K = {
+  BLK:'#000000', WHT:'#ffffff',
+  RED:'#ff2222', CYN:'#00ffee',
+  MAG:'#ff00cc', GRN:'#00ee44',
+  BLU:'#1144ff', YEL:'#ffee00',
+};
+
+// ── Canvas ──────────────────────────────
+const cv  = document.getElementById('emmy-canvas');
+const cx  = cv.getContext('2d');
+const P   = 4; // 1ドット = 4px
+
+function px(n){ return n * P; }
+function dot(c, x, y, w=1, h=1){
+  cx.fillStyle = c;
+  cx.fillRect(px(x), px(y), px(w), px(h));
+}
+function dots(c, list){ list.forEach(a => dot(c,...a)); }
+
+// ── 背景ごとの設定 ──────────────────────
+const BG_DEFS = [
+  { bg:'#000010', stars:false, flowers:0  }, // stage 0
+  { bg:'#000118', stars:true,  flowers:2  }, // stage 1
+  { bg:'#001008', stars:true,  flowers:4  }, // stage 2
+  { bg:'#101800', stars:true,  flowers:6  }, // stage 3
+  { bg:'#180800', stars:true,  flowers:8  }, // stage 4
+  { bg:'#200010', stars:true,  flowers:12 }, // stage 5
+];
+
+// ── 描画：背景 ──────────────────────────
+const STAR_POS = [
+  [8,3],[22,8],[38,2],[52,14],[66,6],[80,1],[96,11],[112,5],
+  [128,17],[144,3],[155,9],[18,20],[48,23],[88,18],[118,22],
+  [10,30],[30,26],[60,29],[100,25],[140,28],
+];
+
+const FLOWER_POS = [
+  [4,44],[148,42],[6,52],[146,50],[5,60],[147,58],
+  [6,68],[146,66],[4,36],[148,34],[7,74],[145,72],
+];
+
+function drawBg(sd) {
+  cx.fillStyle = sd.bg;
+  cx.fillRect(0, 0, 640, 260);
+
+  if (sd.stars) {
+    STAR_POS.forEach(([x,y]) => {
+      cx.fillStyle = (Math.random() < 0.08) ? K.YEL : K.WHT;
+      cx.fillRect(px(x), px(y), P, P);
+    });
+  }
+
+  // 地面線
+  cx.fillStyle = '#1a1a1a';
+  for (let x=0; x<160; x+=2) cx.fillRect(px(x), px(56), P*2, P);
+
+  // 花
+  const fc = Math.min(sd.flowers, FLOWER_POS.length);
+  for (let i=0; i<fc; i++) drawFlower(...FLOWER_POS[i]);
+}
+
+function drawFlower(bx, by) {
+  const petals = [[0,-2],[2,-1],[2,1],[0,2],[-2,1],[-2,-1]];
+  petals.forEach(([dx,dy]) => dot(K.MAG, bx+dx, by+dy));
+  dot(K.YEL, bx, by);
+  dot(K.GRN, bx, by+2);
+  dot(K.GRN, bx, by+3);
+  dot(K.GRN, bx, by+4);
+}
+
+// ── 描画：Emmy本体 ────────────────────────
+// 配色（PC-8001実機準拠）
+// 肌=黒背景 / 輪郭=白 / 髪=白 / 唇=赤 / 衣装はステージで変化
+const DRESS_COL = [K.YEL, K.YEL, K.CYN, K.CYN, K.MAG, K.MAG];
+const UNDER_COL = [K.YEL, K.YEL, K.BLU, K.MAG, K.MAG, K.MAG];
+
+function drawEmmy(pose, stage) {
+  const EX  = 68;   // 体中心X
+  const HY  = 6;    // 頭部Y
+  const BY  = HY + 12; // 体Y
+  const DR  = DRESS_COL[Math.min(stage,5)];
+  const UN  = UNDER_COL[Math.min(stage,5)];
+  const W   = K.WHT;
+  const BLK = K.BLK;
+  const RED = K.RED;
+
+  // ── 頭部（共通） ──
+  // 髪
+  dots(W,[
+    [EX-6, HY,   13,2],
+    [EX-7, HY+2,  2,7],
+    [EX+5, HY+2,  2,7],
+    [EX-4, HY-1,  3,1],
+    [EX+1, HY-1,  3,1],
+  ]);
+  // 顔輪郭
+  dots(W,[
+    [EX-5, HY+2, 10, 1],
+    [EX-6, HY+3,  1, 8],
+    [EX+5, HY+3,  1, 8],
+    [EX-5, HY+11,10, 1],
+  ]);
+  // 顔内部（肌=黒）
+  dot(BLK, EX-5, HY+3, 10, 8);
+
+  // 目
+  if (pose === 'wink') {
+    // ウィンク（左目閉じ）
+    dots(W,[[EX-4,HY+5,3,2],[EX-4,HY+6,1,1],[EX-2,HY+6,1,1]]);
+    dot(W, EX+1,HY+5,3,1); // 閉じ目
+  } else if (pose === 'angry') {
+    // 怒り眉
+    dots(W,[
+      [EX-4,HY+4,1,1],[EX-3,HY+5,1,1],[EX-2,HY+5,3,1],
+      [EX+1,HY+5,3,1],[EX+3,HY+4,1,1],
+    ]);
+    dots(W,[[EX-4,HY+5,3,2],[EX+1,HY+5,3,2]]);
+  } else {
+    dots(W,[[EX-4,HY+5,3,2],[EX+1,HY+5,3,2]]);
+  }
+
+  // 口
+  if (['smile','wink','pose','ending'].includes(pose)) {
+    dots(RED,[
+      [EX-3,HY+9,1,1],[EX-2,HY+10,5,1],[EX+2,HY+9,1,1],
+    ]);
+  } else if (pose === 'angry') {
+    dots(RED,[[EX-3,HY+9,1,1],[EX-2,HY+9,5,1],[EX+2,HY+9,1,1]]);
+  } else {
+    dot(RED, EX-2,HY+9,5,1);
+  }
+
+  // アクセサリー（ステージ1以降リボン）
+  if (stage >= 1 && pose !== 'angry') {
+    dots(RED,[
+      [EX-2,HY-2,2,2],[EX,HY-2,2,2],[EX-1,HY-1,3,1],
+    ]);
+  }
+
+  // ── 首 ──
+  if (pose !== 'angry') {
+    dots(W,[[EX-1,BY-1,3,2]]);
+    dot(BLK,EX,BY-1,1,2);
+  }
+
+  // ── ステージ0-1：ロングドレス ──
+  if (stage <= 1) {
+    if (pose === 'shy') {
+      // 座り気味
+      dots(DR,[
+        [EX-6,BY+2,13,12],[EX-8,BY+14,17,9],
+      ]);
+      dots(W,[
+        [EX-6,BY+2,1,13],[EX+6,BY+2,1,13],
+        [EX-8,BY+14,1,9],[EX+8,BY+14,1,9],
+        [EX-8,BY+23,17,1],
+      ]);
+      // 腕内側
+      dots(W,[[EX-9,BY+3,3,8],[EX+6,BY+3,3,8]]);
+      dots(BLK,[[EX-8,BY+3,2,7],[EX+7,BY+3,2,7]]);
+    } else {
+      // 立ち
+      dots(DR,[
+        [EX-6,BY+2,13,13],[EX-8,BY+15,17,8],
+      ]);
+      dots(W,[
+        [EX-6,BY+2,1,13],[EX+6,BY+2,1,13],
+        [EX-8,BY+15,1,8],[EX+8,BY+15,1,8],
+        [EX-8,BY+23,17,1],
+      ]);
+      dots(W,[[EX-9,BY+3,4,8],[EX+5,BY+3,4,8]]);
+      dots(BLK,[[EX-8,BY+3,3,7],[EX+6,BY+3,3,7]]);
+      // 足
+      dots(W,[[EX-4,BY+23,4,4],[EX,BY+23,4,4]]);
+      dots(BLK,[[EX-3,BY+23,3,3],[EX+1,BY+23,3,3]]);
+      if (pose === 'pose') {
+        // 右腕上げ
+        dots(W,[[EX+6,BY-5,3,7]]);
+        dots(BLK,[[EX+7,BY-5,2,6]]);
+      }
+    }
+
+  // ── ステージ2：セーラー服 ──
+  } else if (stage === 2) {
+    dots(K.WHT,[
+      [EX-6,BY+2,13,10],
+    ]);
+    dots(K.BLU,[
+      [EX-3,BY+2,7,2],
+      [EX-8,BY+12,17,10],
+    ]);
+    dots(W,[
+      [EX-6,BY+2,1,12],[EX+6,BY+2,1,12],
+      [EX-8,BY+12,1,10],[EX+8,BY+12,1,10],
+      [EX-8,BY+22,17,1],
+    ]);
+    dots(W,[[EX-9,BY+3,3,7],[EX+6,BY+3,3,7]]);
+    dots(BLK,[[EX-8,BY+3,2,6],[EX+7,BY+3,2,6]]);
+    dots(W,[[EX-4,BY+22,4,5],[EX,BY+22,4,5]]);
+    dots(BLK,[[EX-3,BY+22,3,4],[EX+1,BY+22,3,4]]);
+    if (pose === 'pose' || pose === 'smile') {
+      dots(W,[[EX+6,BY-5,3,7]]);
+      dots(BLK,[[EX+7,BY-5,2,6]]);
+    }
+    if (pose === 'wink') {
+      dots(W,[[EX-9,BY-3,3,7]]);
+      dots(BLK,[[EX-8,BY-3,2,6]]);
+    }
+
+  // ── ステージ3-5：ビキニ/水着 ──
+  } else {
+    // 上
+    dots(UN,[
+      [EX-5,BY+2,11,4],
+    ]);
+    dots(W,[
+      [EX-5,BY+2,1,4],[EX+5,BY+2,1,4],
+      [EX-5,BY+6,11,1],
+    ]);
+    // 肌（腹部）
+    dot(BLK,EX-4,BY+2,9,3);
+    dot(BLK,EX-5,BY+7,11,6);
+    // 下
+    dots(UN,[
+      [EX-4,BY+13,9,5],
+    ]);
+    dots(W,[
+      [EX-4,BY+13,1,5],[EX+4,BY+13,1,5],
+      [EX-4,BY+18,9,1],
+    ]);
+    dot(BLK,EX-3,BY+13,7,4);
+
+    // 腕
+    dots(W,[[EX-9,BY+3,3,9],[EX+6,BY+3,3,9]]);
+    dots(BLK,[[EX-8,BY+3,2,8],[EX+7,BY+3,2,8]]);
+
+    // 脚
+    dots(W,[[EX-4,BY+18,4,9],[EX,BY+18,4,9]]);
+    dots(BLK,[[EX-3,BY+18,3,8],[EX+1,BY+18,3,8]]);
+
+    if (pose === 'pose' || pose === 'ending') {
+      // 右腕上げ
+      dots(W,[[EX+6,BY-7,3,9]]);
+      dots(BLK,[[EX+7,BY-7,2,8]]);
+    }
+    if (pose === 'sit') {
+      // 横脚追加
+      dots(W,[[EX-8,BY+20,16,4]]);
+      dots(BLK,[[EX-7,BY+20,15,3]]);
+    }
+  }
+
+  // ── 怒りポーズ追加：ドア ──
+  if (pose === 'angry') {
+    const dx=108, dy=10;
+    dots(W,[[dx,dy,18,34]]);
+    dots(K.YEL,[[dx+1,dy+1,16,32]]);
+    dots(W,[[dx+7,dy+12,4,6]]);
+    dot(K.RED,dx+14,dy+16,2,2);
+    // 矢印
+    dots(K.RED,[
+      [dx-8,dy+15,6,1],[dx-5,dy+13,1,1],[dx-5,dy+14,1,1],
+      [dx-5,dy+16,1,1],[dx-5,dy+17,1,1],
+    ]);
+  }
+
+  // ── エンディングハート ──
+  if (pose === 'ending') {
+    const hearts = [[EX-18,HY-8],[EX+14,HY-6],[EX-8,HY-14],[EX+20,HY]];
+    hearts.forEach(([hx,hy]) => {
+      dots(RED,[
+        [hx,hy,2,1],[hx+3,hy,2,1],
+        [hx-1,hy+1,7,2],
+        [hx,hy+3,5,1],
+        [hx+1,hy+4,3,1],
+        [hx+2,hy+5,1,1],
+      ]);
+    });
+  }
+}
+
+// ── シーン全体描画 ──────────────────────
+function redraw(poseOverride) {
+  const sd  = BG_DEFS[Math.min(G.stage, 5)];
+  const pose = poseOverride || G.pose;
+  cx.clearRect(0, 0, 640, 260);
+  drawBg(sd);
+  drawEmmy(pose, G.stage);
+
+  // タイトルロゴ（左上）
+  cx.fillStyle = K.YEL;
+  cx.font = 'bold 12px "Courier New"';
+  cx.fillText('EMMY', 6, 14);
+}
+
+// ── テキスト表示 ──────────────────────
+const msgLog = document.getElementById('msg-log');
+const MAX_LINES = 5;
+
+function addLine(text, cls) {
+  G.lines.push({ text, cls });
+  if (G.lines.length > MAX_LINES) G.lines.shift();
+  renderLog();
+}
+
+function renderLog() {
+  msgLog.innerHTML = '';
+  G.lines.forEach(({ text, cls }) => {
+    const d = document.createElement('div');
+    d.className = 'tline ' + cls;
+    d.textContent = text;
+    msgLog.appendChild(d);
+  });
+}
+
+function clearLog() { G.lines = []; renderLog(); }
+
+// ── ステータス表示 ────────────────────
+const MOOD_LABELS = ['❄','😐','🙂','😊','😍','💖'];
+function updateStatus() {
+  const n = G.msgCount.toString().padStart(3,'0');
+  const mood = MOOD_LABELS[Math.min(G.stage, 5)];
+  document.getElementById('st-msgs').textContent  = 'MSGS:'+n;
+  document.getElementById('st-mood').textContent  = 'MOOD:'+mood;
+  document.getElementById('st-stage').textContent = 'STAGE:'+(G.stage+1)+'/6';
+
+  // 好感度バー
+  const bar = document.getElementById('affection-bar');
+  bar.style.width = G.affection + '%';
+  // bgPositionXで正しい色位置に（左=赤, 右=緑）
+  bar.style.backgroundPositionX = -(G.affection/100 * (640 - G.affection/100*640)) + 'px';
+}
+
+// ── 応答データベース ────────────────────
+const LOVE_KW = [
+  // 定番フレーズ
+  'キミ ハ キレイ','キミハキレイ','きみはきれい','あなたはきれい',
+  'キミ ノ ヒトミ','ひとみ','ヒトミ',
+  // 褒め言葉
+  'きれい','キレイ','かわいい','カワイイ','すてき','ステキ',
+  'きれいだ','かわいいね','すごい','すてきだ','かんどう',
+  'せくしー','セクシー','きれいよ','かわいいよ',
+  // 告白系
+  'すき','スキ','だいすき','ダイスキ','あいしてる','アイシテル',
+  'すきだよ','だいすきだよ','あなたがすき','すきです',
+  'こいしてる','こいびと','こんどデート','デートしよう',
+  // ポジティブ
+  'うれしい','たのしい','しあわせ','いっしょ','ずっと',
+  'やさしい','いい子','かみかざり','わらって',
+];
+
+const HATE_KW = [
+  'きらい','キライ','うざい','ウザイ','しね','シネ',
+  'ばか','バカ','だめ','ダメ','うるさい','ウルサイ',
+  'いやだ','イヤダ','さいてい','サイテイ','ひどい',
+  'いらない','あっちいけ','うせろ','でていけ',
+  'さようなら','バイバイ','おわり','やめ','おわりにする',
+];
+
+const R_POS = [
+  'ウフフ…♥','ヤダモー！','ソウ？ホント？',
+  'アリガト！','キャー！','モウ、ウレシイナ♥',
+  'ドウシタノ、キュウニ？','ソンナコト言ッテ…♥',
+  'フフフ…ステキ！','ヒャー！サイコー！',
+  'ソレホント？♥','キミッテ…スキ♥','モット言ッテ！',
+  'ハアト！♥','キャキャキャ！','ヤーン♥',
+  'モウ、ドウシヨウ…♥','ウレシイナ♥',
+];
+
+const R_NEU = [
+  'ウッソー','チョット マッテョ','ヤッダー',
+  'ソウ？','フーン…','ナニソレ？',
+  'ワカラナイ','ム？','ナニ？','アハハ',
+  'ソウネ','マアネ','デモ…','ソレデ？',
+  'ウン','エッ？','ヘエ！','ンー？',
+  'アハン','ホントカナ','ナンカナ',
+];
+
+const R_NEG = [
+  'ヤダヤダ！','キライ！','モウ！',
+  'バカ！','イヤ！','コワイ！',
+  'ヒドイ！','サイテー！','シラナイ！',
+];
+
+const R_UNK = [
+  '「{W}」ッテ ナニ？',
+  'ソレ ドウイウ イミ？',
+  '{W}？ ハジメテ キイタ',
+  'ヘンナコト言ワナイデ',
+  'イミガ ワカラナイワ',
+  '{W}ッテ オシエテ？',
+];
+
+const R_RPT = [
+  'マタ ソレ？','サッキ モ イッタヨ',
+  'ソレハ モウ キイタ','くりかえさないで',
+];
+
+const R_ANGRY = [
+  'デテケ！バイバイ！','モウコナイデ！',
+  'アッチ イッテ！','ゲームオーバー！',
+];
+
+function rnd(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+
+// ── 入力解析 ────────────────────────────
+function analyze(raw) {
+  const s = raw.toUpperCase();
+
+  let lv=0, ht=0;
+  LOVE_KW.forEach(k => { if (s.includes(k.toUpperCase())) lv++; });
+  HATE_KW.forEach(k => { if (s.includes(k.toUpperCase())) ht++; });
+
+  const isRepeat = G.history.slice(-6).includes(s);
+
+  // 未知単語（2文字以上、学習済みでない、キーワード外）
+  const tokens = raw.split(/[\s　、。！？]+/).filter(w => w.length >= 2);
+  const unknowns = tokens.filter(w => {
+    const u = w.toUpperCase();
+    return !G.memory[u] &&
+      !LOVE_KW.some(k=>k.toUpperCase().includes(u)) &&
+      !HATE_KW.some(k=>k.toUpperCase().includes(u));
+  });
+
+  return { s, lv, ht, isRepeat, unknowns };
+}
+
+// ── 応答生成 ─────────────────────────────
+function respond(raw) {
+  const { s, lv, ht, isRepeat, unknowns } = analyze(raw);
+
+  // 学習：今回の単語を全て記録
+  raw.split(/[\s　、。！？]+/).filter(w=>w.length>=2).forEach(w=>{
+    const u = w.toUpperCase();
+    G.memory[u] = (G.memory[u]||0) + 1;
+  });
+
+  if (ht > 0) {
+    return { text: rnd(R_NEG), type:'neg', delta: -18*ht };
+  }
+  if (isRepeat && lv === 0) {
+    return { text: rnd(R_RPT), type:'neu', delta: -4 };
+  }
+  if (unknowns.length > 0 && lv === 0 && Math.random() < 0.55) {
+    const w = unknowns[0];
+    G.memory[w.toUpperCase()] = 1;
+    return { text: rnd(R_UNK).replace(/{W}/g, w.toUpperCase()), type:'unk', delta: -2 };
+  }
+  if (lv > 0) {
+    const d = 10 + lv*6 + Math.floor(Math.random()*6);
+    return { text: rnd(R_POS), type:'pos', delta: d };
+  }
+
+  const r = Math.random();
+  if      (r < 0.35) return { text: rnd(R_NEU), type:'neu', delta: 0 };
+  else if (r < 0.55) return { text: rnd(R_POS), type:'pos', delta: 2 };
+  else if (r < 0.75) return { text: rnd(R_NEU), type:'neu', delta: -1 };
+  else               return { text: rnd(R_NEU), type:'neu', delta: 1 };
+}
+
+// ── 好感度・ステージ更新 ─────────────────
+function updateAff(delta) {
+  G.affection = Math.max(0, Math.min(100, G.affection + delta));
+  G.anger = delta > 0
+    ? Math.max(0, G.anger - 4)
+    : G.anger + Math.abs(delta) * 0.8;
+
+  const prev = G.stage;
+  G.stage =
+    G.affection >= 90 ? 5 :
+    G.affection >= 72 ? 4 :
+    G.affection >= 54 ? 3 :
+    G.affection >= 37 ? 2 :
+    G.affection >= 22 ? 1 : 0;
+
+  if (G.stage > prev) {
+    addLine('…', 'tl-sys');
+  } else if (G.stage < prev) {
+    G.stage = Math.max(0, prev - 1);
+  }
+
+  updateStatus();
+
+  if (G.affection >= 99) { setTimeout(showEnding, 700); return; }
+  if (G.anger >= 60 || G.affection <= 1) { setTimeout(showGameOver, 600); return; }
+
+  redraw();
+}
+
+// ── ゲームオーバー ────────────────────────
+function showGameOver() {
+  redraw('angry');
+  document.getElementById('go-emmy-msg').textContent = rnd(R_ANGRY);
+  document.getElementById('go-stats').textContent =
+    '送ったメッセージ：' + G.msgCount + '回';
+  const gs = document.getElementById('gameover-screen');
+  gs.style.display = 'flex';
+}
+
+// ── エンディング ─────────────────────────
+function showEnding() {
+  G.stage = 5; G.pose = 'ending';
+  redraw('ending');
+
+  // サムネ用キャンバス
+  const ec = document.getElementById('end-canvas');
+  const ectx = ec.getContext('2d');
+  ectx.drawImage(cv, 160, 0, 320, 260, 0, 0, 320, 130);
+
+  document.getElementById('end-stats').textContent =
+    'メッセージ数：'+G.msgCount+'回　　最終好感度：'+Math.round(G.affection)+'%';
+
+  const es = document.getElementById('ending-screen');
+  es.style.display = 'flex';
+}
+
+// ── 入力処理 ─────────────────────────────
+document.getElementById('user-input').addEventListener('keydown', function(e){
+  if (e.key === 'Enter') {
+    const v = this.value.trim();
+    if (v && !G.typing) {
+      processInput(v);
+      this.value = '';
+    }
+  }
+});
+
+function processInput(text) {
+  if (G.typing) return;
+  G.typing = true;
+  G.msgCount++;
+
+  const upped = text.toUpperCase().trim();
+  G.history.push(upped);
+  if (G.history.length > 20) G.history.shift();
+
+  addLine('あなた：' + text, 'tl-you');
+
+  const res = respond(text);
+
+  // ポーズ設定
+  if (res.type === 'pos') {
+    G.pose = rnd(['smile','wink','pose','smile']);
+  } else if (res.type === 'neg') {
+    G.pose = 'shy';
+  } else {
+    if (Math.random() < 0.4) G.pose = rnd(['shy','smile']);
+  }
+
+  const delay = 500 + Math.random() * 900;
+  setTimeout(() => {
+    addLine('エミー：' + res.text, 'tl-emmy');
+    updateAff(res.delta);
+    G.typing = false;
+  }, delay);
+}
+
+// ── ゲーム開始 ───────────────────────────
+function startGame() {
+  document.getElementById('title-screen').style.display = 'none';
+  document.getElementById('gameover-screen').style.display = 'none';
+  document.getElementById('ending-screen').style.display = 'none';
+
+  Object.assign(G, {
+    affection: 20, anger: 0, msgCount: 0,
+    stage: 0, memory: {}, history: [],
+    pose: 'shy', typing: false,
+  });
+  clearLog();
+  updateStatus();
+  redraw();
+
+  setTimeout(() => {
+    addLine('エミー：ア、コンニチハ！', 'tl-emmy');
+    setTimeout(() => {
+      addLine('エミー：ナニカ ハナシカケテ♥', 'tl-emmy');
+      document.getElementById('user-input').focus();
+    }, 900);
+  }, 400);
+}
+
+function retryGame() {
+  startGame();
+}
+
+// ── 初期描画（タイトル背景） ─────────────
+(function init(){
+  cx.fillStyle = '#000';
+  cx.fillRect(0, 0, 640, 260);
+  cx.fillStyle = K.YEL;
+  cx.font = 'bold 40px "Courier New"';
+  cx.textAlign = 'center';
+  cx.fillText('EMMY', 320, 140);
+  cx.font = '14px "Courier New"';
+  cx.fillStyle = '#555';
+  cx.fillText('THE FUNNY GAME  1984', 320, 170);
+  cx.textAlign = 'left';
+})();
+</script>
+</body>
+</html>
